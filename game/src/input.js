@@ -1,25 +1,16 @@
-// Mouse and keyboard input for Briarglass Terraces v2. Clicks and drags paint
-// tools across beds; number keys pick tools (1-9); B/M/H/R open the drawers.
-// Every click resolves against the renderer's hit regions, so the input and
-// the picture can never disagree about what was clicked.
-// Shift+1 / Shift+2 / Shift+3 load the deterministic demo states (showcase /
-// frost / market); the Market Stall awning and the Ribbon Meter are clickable.
 import { FIELD } from './config.js';
 import { CROP_BY_ID, FERTILIZERS } from './crops.js';
 import { seedFromString } from './random.js';
 import { hitRegions } from './render.js';
-
 const TOOL_KEYS = {
   Digit1: 'trowel', Digit2: 'can', Digit3: 'shears', Digit4: 'net',
   Digit5: 'scoop', Digit6: 'press', Digit7: 'neem', Digit8: 'ladybug',
   Digit9: 'cloche',
 };
-
 export function createInput(canvas, world, hooks) {
   const s = world.state;
   let lastPainted = -1;
   let painting = false;
-
   function toField(event) {
     const rect = canvas.getBoundingClientRect();
     const scale = Math.min(rect.width / FIELD.width, rect.height / FIELD.height);
@@ -30,7 +21,6 @@ export function createInput(canvas, world, hooks) {
       y: (event.clientY - rect.top - oy) / scale,
     };
   }
-
   function regionAt(x, y) {
     const regions = hitRegions(world);
     for (let i = regions.length - 1; i >= 0; i -= 1) {
@@ -39,18 +29,15 @@ export function createInput(canvas, world, hooks) {
     }
     return null;
   }
-
   function toast(message) {
     s.toast = message;
     s.toastAge = 0;
   }
-
   function applyToPlot(index, silent) {
     const result = world.applyTool(index);
     if (result.msg && !silent) toast(result.msg);
     return result;
   }
-
   function click(id, x, y) {
     if (!id) {
       s.selectedPlot = -1;
@@ -212,7 +199,6 @@ export function createInput(canvas, world, hooks) {
       return;
     }
   }
-
   canvas.addEventListener('pointerdown', (event) => {
     const p = toField(event);
     const id = regionAt(p.x, p.y);
@@ -242,7 +228,6 @@ export function createInput(canvas, world, hooks) {
     s.drawer = null;
     s.selectedPlot = -1;
   });
-
   window.addEventListener('keydown', (event) => {
     if (event.shiftKey && event.code === 'Digit1') { hooks.demo('showcase'); return; }
     if (event.shiftKey && event.code === 'Digit2') { hooks.demo('frost'); return; }
@@ -266,11 +251,8 @@ export function createInput(canvas, world, hooks) {
       hooks.begin();
     }
   });
-
   return { toast };
 }
-
-// ---- shared planting helper for the staged demo gardens ----
 function stagePlant(world, index, cropId, growth, moisture, fertility, extra) {
   const s = world.state;
   const p = s.plots[index];
@@ -284,8 +266,6 @@ function stagePlant(world, index, cropId, growth, moisture, fertility, extra) {
   p.giant = cropId === 'pumpkin';
   if (extra) Object.assign(p, extra);
 }
-
-// ---- the v2 Showcase Demo Garden: a lush near-full terrace, Day 6 ----
 export function loadShowcase(world) {
   const s = world.state;
   for (const p of s.plots) p.locked = false;
@@ -311,7 +291,6 @@ export function loadShowcase(world) {
     { season: 'Summer', name: 'Midsummer Gala Florist', items: [{ crop: 'lavender', n: 3 }, { crop: 'salvia', n: 2 }], reward: 210, rewardItem: 'ladybug', done: false },
     { season: 'Summer', name: 'Market Day Jam Stall', items: [{ crop: 'strawberry', n: 3 }, { crop: 'corn', n: 2 }], reward: 150, rewardItem: null, done: false },
   ];
-  // Top tier: towering cobalt delphiniums framing the arch.
   stagePlant(world, 0, 'delphinium', 1, 72, 85);
   stagePlant(world, 1, 'delphinium', 1, 70, 82);
   stagePlant(world, 2, 'lavender', 1, 70, 80);
@@ -320,7 +299,6 @@ export function loadShowcase(world) {
   stagePlant(world, 5, 'delphinium', 1, 72, 84);
   stagePlant(world, 6, 'dahlia', 1, 66, 78);
   stagePlant(world, 7, 'poppy', 1, 70, 80);
-  // Mid tier: dahlias, poppies, moonribbon orchids under glass cloches.
   stagePlant(world, 8, 'dahlia', 1, 64, 76);
   stagePlant(world, 9, 'moonribbon', 1, 68, 88, { cloche: true });
   stagePlant(world, 10, 'poppy', 1, 70, 80);
@@ -329,19 +307,14 @@ export function loadShowcase(world) {
   stagePlant(world, 13, 'dahlia', 1, 62, 72);
   stagePlant(world, 14, 'corn', 0.8, 60, 70);
   stagePlant(world, 15, 'salvia', 1, 68, 78);
-  // Border tier: salvias, classics, sprouts and buds for readable growth.
   stagePlant(world, 16, 'salvia', 1, 70, 80);
   stagePlant(world, 17, 'lettuce', 1, 74, 80);
   stagePlant(world, 18, 'pea', 1, 70, 75);
   stagePlant(world, 19, 'orchid', 1, 55, 85);
   stagePlant(world, 20, 'pumpkin', 1, 60, 70);
   stagePlant(world, 21, 'radish', 0.35, 70, 65);
-  // Plots 22-23: mid-stage sprouts so growth progression reads in one frame.
   stagePlant(world, 22, 'carrot', 0.5, 66, 78);
   stagePlant(world, 23, 'tomato', 0.2, 62, 70);
-  // The seasonal invasion was cleared pest-free (Pest-Free Steward earned);
-  // one straggler swarm pip remains on the far-left edge, mid-intercept by
-  // ladybugs — the cover frame's proof of live counterplay.
   s.plots[0].swarm = 1;
   s.invasion = { active: false, pest: 'aphid', season: 'Summer', warned: false, cleared: true, plots: [0], startedDay: 13 };
   s.pestFree = true;
@@ -361,8 +334,6 @@ export function loadShowcase(world) {
   s.selectedPlot = 9; // the Moonribbon Orchid under glass
   world.log('Showcase Demo Garden — every system is live. Click a bed to tend it!');
 }
-
-/** Winter Frost demo: rime-rimmed soil, sparkling hellebores, 3 cloches. */
 export function loadFrost(world) {
   loadShowcase(world);
   const s = world.state;
@@ -394,8 +365,6 @@ export function loadFrost(world) {
   s.drawer = null;
   world.log('Winter Frostglass — the heater glows and the hellebores sparkle.');
 }
-
-/** Market demo: the stall open over the blooming terrace, orders ready. */
 export function loadMarket(world) {
   loadShowcase(world);
   const s = world.state;
@@ -404,8 +373,6 @@ export function loadMarket(world) {
   s.selectedPlot = -1;
   world.log('Conservatory Market Stall — Scarce prices and orders ready to deliver.');
 }
-
-/** Season Report demo: a judged Royal Blue season with its postcard. */
 export function loadReport(world) {
   loadShowcase(world);
   const s = world.state;
@@ -422,10 +389,6 @@ export function loadReport(world) {
   s.selectedPlot = -1;
   world.log('Glasshouse Show judged — see the Season Report.');
 }
-
-/** Seeded Challenge: a fixed challenge seed, fresh estate, Day 1 Spring.
- * Implemented in main.js as a page reload with ?seed=<hash> so the seeded
- * stream is genuinely rebuilt from the challenge seed. */
 export function challengeSeed() {
   return seedFromString('BT-2026-SPR');
 }

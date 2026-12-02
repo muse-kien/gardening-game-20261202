@@ -1,34 +1,22 @@
-// Drawing only: the world's state and the current screen in, pixels out.
-// The 1280x720 playfield is scaled to fit the window and centred. All art is
-// procedural canvas painting — no images, no network, no fonts fetched.
-// v2: 24 plots on three stepped limestone tiers, the design-spec palette,
-// weather overlays (rain / drought / frost), glass cloches, swarm halos with
-// ladybug counterplay, the live Ribbon Meter, the Market Stall economy and
-// the Season Report screen.
 import { FIELD, FONT_SANS, FONT_SERIF, GRID, PALETTE, PLOT_COUNT, SUPPLIES, TIER_ROWS, WEATHER_ICON, WEATHER_LABEL } from './config.js';
 import { CROPS, CROP_BY_ID, FERTILIZERS, RANKS, RARE_IDS, UPGRADES, hybridFor, tierUnlockText, tierUnlocked } from './crops.js';
 import { orderProgress, unitPrice } from './market.js';
 import { neighboursOf } from './world.js';
-
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
-
 const PLOT_W = GRID.w;
 const PLOT_H = GRID.h;
-
 function plotRect(i) {
   const row = Math.floor(i / GRID.cols);
   const col = i % GRID.cols;
   return { x: GRID.x + col * (PLOT_W + GRID.gap), y: GRID.y + row * (PLOT_H + GRID.gap), w: PLOT_W, h: PLOT_H };
 }
-
 function soilColor(plot, weather) {
   if (weather === 'frost' || weather === 'snow') return PALETTE.soilFrost;
   if (plot.fertility > 70 && plot.moisture >= 35) return '#3B2618';
   if (plot.moisture < 25) return PALETTE.soilDry;
   return PALETTE.soilWet;
 }
-
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -38,11 +26,9 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const view = { scale: 1, x: 0, y: 0 };
-
   function resize() {
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(window.innerWidth * ratio);
@@ -53,7 +39,6 @@ export function createRenderer(canvas) {
     view.x = (width - FIELD.width * view.scale) / 2;
     view.y = (height - FIELD.height * view.scale) / 2;
   }
-
   function text(value, x, y, size, color, align, font, weight) {
     ctx.font = `${weight || 400} ${size}px ${font || FONT_SANS}`;
     ctx.fillStyle = color;
@@ -61,7 +46,6 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(value, x, y);
   }
-
   function pill(x, y, w, h, fill, stroke) {
     roundRect(ctx, x, y, w, h, 9);
     ctx.fillStyle = fill;
@@ -72,8 +56,6 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
   }
-
-  // ---- crop painting: 5 growth stages, one painter per shape family ----
   function drawCrop(crop, stage, cx, cy, scale, t, plot) {
     const s = scale;
     const sway = Math.sin(t * 1.4 + cx * 0.05) * 2 * s;
@@ -134,8 +116,6 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     } else if (crop.shape === 'spire') {
-      // Sunspire Delphinium: ribbed vertical stalk, stacked slate-blue buds,
-      // towering cobalt-and-ivory spire.
       ctx.fillStyle = leaf;
       for (const [dx, dy, rot] of [[-10, -2, -0.5], [10, -6, 0.5], [-8, -16, -0.4]]) {
         ctx.beginPath();
@@ -163,8 +143,6 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     } else if (crop.shape === 'starburst') {
-      // Copperglass Dahlia: dark bronze leaves, forked woody stems, geometric
-      // copper starburst with metallic specular ticks.
       ctx.fillStyle = leaf;
       for (const [dx, dy, rot] of [[-12, -2, -0.5], [12, -4, 0.5], [0, -12, 0]]) {
         ctx.beginPath();
@@ -187,8 +165,6 @@ export function createRenderer(canvas) {
         ctx.fillRect(-1 * s, -32 * s, 2 * s, 6 * s);
       }
     } else if (crop.shape === 'lantern') {
-      // Frostveil Hellebore: silver-veined leaves, nodding ruby stems, pale
-      // ice-green lantern buds, frost-white downward blooms, plum freckles.
       ctx.fillStyle = leaf;
       for (const [dx, rot] of [[-10, -0.5], [10, 0.5], [0, 0]]) {
         ctx.beginPath();
@@ -222,8 +198,6 @@ export function createRenderer(canvas) {
         }
       }
     } else if (crop.shape === 'moth') {
-      // Moonribbon Orchid: glossy paddle leaves, arching cane, pearl teardrop
-      // buds, cascading moth-shaped translucent blooms rimmed in teal.
       ctx.fillStyle = leaf;
       ctx.beginPath();
       ctx.ellipse(-9 * s, -2 * s, 11 * s, 5 * s, -0.4, 0, Math.PI * 2);
@@ -255,8 +229,6 @@ export function createRenderer(canvas) {
         }
       }
     } else if (crop.shape === 'poppy') {
-      // Briarflame Poppy: feathery blue-green foliage, arched hairy stems,
-      // crumpled vermilion silk bowls with a black centre.
       ctx.fillStyle = leaf;
       for (let i = 0; i < 5; i += 1) {
         ctx.beginPath();
@@ -276,15 +248,12 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
       if (stage >= 4) {
-        // Drifting petal specks.
         ctx.fillStyle = 'rgba(196,61,59,0.7)';
         ctx.beginPath();
         ctx.arc((10 + Math.sin(t * 1.1) * 6) * s, (-30 + Math.cos(t * 0.9) * 3) * s, 1.8 * s, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (crop.shape === 'whorl') {
-      // Velvet Night-Salvia: scalloped dark shrub, plum-tinted square spikes,
-      // deep indigo-violet tiered flower whorls.
       ctx.fillStyle = leaf;
       for (const [dx, dy, r] of [[-9, -2, 8], [9, -4, 8], [0, -10, 9]]) {
         ctx.beginPath();
@@ -412,7 +381,6 @@ export function createRenderer(canvas) {
     }
     ctx.restore();
   }
-
   function stageOf(plot) {
     if (!plot.cropId) return -1;
     if (plot.growth >= 1) return 4;
@@ -421,7 +389,6 @@ export function createRenderer(canvas) {
     if (plot.growth >= 0.12) return 1;
     return 0;
   }
-
   function drawPest(plot, rect, t) {
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + 16;
@@ -467,7 +434,6 @@ export function createRenderer(canvas) {
       text('BINDWEED', cx, cy + 14, 9, PALETTE.alert, 'center', FONT_SANS, 600);
     }
   }
-
   function drawCrow(plot, rect, t) {
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + 24 + Math.sin(t * 6) * 3;
@@ -492,8 +458,6 @@ export function createRenderer(canvas) {
     ctx.fill();
     text('!', cx, cy - 28, 18, PALETTE.alert, 'center', FONT_SANS, 600);
   }
-
-  // Swarm invasion: crimson halo, bobbing insects, 3-pip threat bar.
   function drawSwarm(plot, rect, t) {
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2 - 6;
@@ -509,16 +473,14 @@ export function createRenderer(canvas) {
       ctx.arc(cx + Math.cos(a) * 14, cy + Math.sin(a * 1.3) * 9, 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Threat pips.
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = i < plot.swarm ? PALETTE.crimson : 'rgba(196,61,59,0.25)';
       ctx.beginPath();
       ctx.arc(cx - 10 + i * 10, rect.y + rect.h - 12, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    text('SWARM', cx, rect.y + 12, 9, PALETTE.crimson, 'center', FONT_SANS, 600);
+    text('SWARM', cx, rect.y + (plot.frostbitten ? 24 : 12), 9, PALETTE.crimson, 'center', FONT_SANS, 600);
   }
-
   function drawLadybugFx(fx, t) {
     const r = plotRect(fx.plot);
     const cx = r.x + r.w / 2;
@@ -540,7 +502,6 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
   }
-
   function drawNeemFx(fx) {
     const r = plotRect(fx.plot);
     const cx = r.x + r.w / 2;
@@ -554,16 +515,12 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
   }
-
-  // ---- the garden canvas ----
   function drawGarden(world, t) {
     const s = world.state;
     ctx.fillStyle = PALETTE.limestone;
     ctx.fillRect(0, 54, FIELD.width, 582);
-    // Sky wash at the top.
     ctx.fillStyle = PALETTE.sky;
     ctx.fillRect(0, 54, FIELD.width, 42);
-    // Glasshouse arches along the top edge.
     ctx.strokeStyle = '#8A7D63';
     ctx.lineWidth = 3;
     for (let i = 0; i < 6; i += 1) {
@@ -573,7 +530,6 @@ export function createRenderer(canvas) {
       ctx.quadraticCurveTo(x + 100, 30, x + 200, 92);
       ctx.stroke();
     }
-    // Stepped limestone tier bands behind each pair of rows.
     for (let tier = 0; tier < 3; tier += 1) {
       const y0 = GRID.y + TIER_ROWS[tier][0] * (PLOT_H + GRID.gap) - 6;
       const y1 = GRID.y + (TIER_ROWS[tier][1] + 1) * (PLOT_H + GRID.gap) - GRID.gap + 4;
@@ -583,20 +539,17 @@ export function createRenderer(canvas) {
       ctx.fillRect(GRID.x - 10, y1 - 3, 4 * PLOT_W + 3 * GRID.gap + 20, 3);
       text(['TOP TIER', 'MID TIER', 'BORDER TIER'][tier], GRID.x + 4 * PLOT_W + 3 * GRID.gap + 16, y0 + 16, 9, PALETTE.muted, 'left', FONT_SANS, 600);
     }
-    // Seasonal light tint.
     const tint = { Spring: PALETTE.springTint, Summer: PALETTE.summerTint, Autumn: PALETTE.autumnTint, Winter: PALETTE.winterTint }[world.season()];
     ctx.fillStyle = tint;
     ctx.globalAlpha = 0.1;
     ctx.fillRect(0, 54, FIELD.width, 582);
     ctx.globalAlpha = 1;
-
     drawProps(world, t);
     drawPlots(world, t);
     drawPollenRibbons(world, t);
     drawWeatherOverlay(world, t);
     drawInspector(world);
   }
-
   function drawWeatherOverlay(world, t) {
     const s = world.state;
     const w = s.weather;
@@ -611,7 +564,6 @@ export function createRenderer(canvas) {
         ctx.lineTo(x - 4, y + 10);
         ctx.stroke();
       }
-      // Expanding ripples on the stone paths.
       ctx.strokeStyle = 'rgba(155,195,217,0.5)';
       for (let i = 0; i < 5; i += 1) {
         const px = 360 + i * 180;
@@ -630,7 +582,6 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = 0.1;
       ctx.fillRect(0, 54, FIELD.width, 582);
       ctx.globalAlpha = 1;
-      // Rising heat-shimmer lines above the top stone wall.
       ctx.strokeStyle = 'rgba(212,122,42,0.5)';
       ctx.lineWidth = 1.5;
       for (let i = 0; i < 8; i += 1) {
@@ -642,7 +593,6 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     } else if (w === 'frost' || w === 'snow' || world.season() === 'Winter') {
-      // Drifting rime motes.
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       for (let i = 0; i < 30; i += 1) {
         const x = ((i * 113 + t * 18) % 1280);
@@ -651,7 +601,6 @@ export function createRenderer(canvas) {
         ctx.arc(x, y, 2, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Frost fern filigree in the four canvas corners.
       ctx.strokeStyle = 'rgba(184,206,216,0.9)';
       ctx.lineWidth = 1.5;
       for (const [cx, cy, sx, sy] of [[0, 54, 1, 1], [1280, 54, -1, 1], [0, 636, 1, -1], [1280, 636, -1, -1]]) {
@@ -663,7 +612,6 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     }
-    // Invasion warning: crimson edge arrows along the threatened tier.
     if (s.invasionWarn) {
       ctx.fillStyle = PALETTE.crimson;
       for (let i = 0; i < 3; i += 1) {
@@ -677,10 +625,8 @@ export function createRenderer(canvas) {
       }
     }
   }
-
   function drawProps(world, t) {
     const s = world.state;
-    // Left flank: copper rain barrel & hand pump.
     ctx.fillStyle = '#8A5A2E';
     roundRect(ctx, 40, 180, 84, 96, 8);
     ctx.fill();
@@ -707,7 +653,6 @@ export function createRenderer(canvas) {
       }
       text('POLLINATOR HIVE', 82, 392, 11, PALETTE.ink, 'center', FONT_SANS, 600);
     }
-    // Right flank: compost tumbler.
     ctx.fillStyle = '#6D5A3A';
     ctx.beginPath();
     ctx.arc(1198, 210, 42, 0, Math.PI * 2);
@@ -759,7 +704,6 @@ export function createRenderer(canvas) {
     }
     text('\u{1F324} WEATHER VANE', 1198, 470, 11, PALETTE.ink, 'center', FONT_SANS, 600);
     text(`Today: ${s.weather} · Tomorrow: ${s.weatherTomorrow}`, 1198, 486, 11, PALETTE.moss, 'center');
-    // Market Stall: striped awning on the bottom-right walkway (clickable).
     const sx = 1120;
     const sy = 520;
     ctx.fillStyle = '#F7F5F0';
@@ -788,7 +732,6 @@ export function createRenderer(canvas) {
       ctx.fill();
       text('Order Ready', 1190, sy + 100, 10, PALETTE.crimson, 'center', FONT_SANS, 600);
     }
-    // Sprinkler pipes along bed rows.
     for (let r = 0; r < s.upgrades.sprinklers; r += 1) {
       const y = GRID.y + r * (PLOT_H + GRID.gap) - 4;
       ctx.strokeStyle = '#B07840';
@@ -806,7 +749,6 @@ export function createRenderer(canvas) {
       }
     }
   }
-
   function drawPlots(world, t) {
     const s = world.state;
     for (let i = 0; i < PLOT_COUNT; i += 1) {
@@ -835,7 +777,6 @@ export function createRenderer(canvas) {
       roundRect(ctx, r.x, r.y, r.w, r.h, 6);
       ctx.fillStyle = soilColor(plot, s.weather);
       ctx.fill();
-      // Frost rims creeping along the soil borders.
       if (s.weather === 'frost') {
         ctx.strokeStyle = 'rgba(184,206,216,0.9)';
         ctx.lineWidth = 2;
@@ -850,7 +791,6 @@ export function createRenderer(canvas) {
         ctx.lineTo(r.x + r.w - 8, r.y + (k * r.h) / 3);
         ctx.stroke();
       }
-      // Parched cracks (drought or dry soil).
       if (plot.moisture < 25 && plot.cropId) {
         ctx.strokeStyle = 'rgba(60,30,10,0.5)';
         ctx.lineWidth = 1.5;
@@ -877,10 +817,8 @@ export function createRenderer(canvas) {
           ctx.restore();
           text('WILTED', r.x + r.w / 2, r.y + 14, 9, PALETTE.alert, 'center', FONT_SANS, 600);
         } else {
-          // Drought droop: thirsty plants lean.
           const droop = s.weather === 'drought' && plot.moisture < 25 ? 4 : 0;
           drawCrop(crop, stage, r.x + r.w / 2 + droop, r.y + r.h - 20, 0.95, t, plot);
-          // Frost-sparkle on hellebores in frost.
           if (crop.frostBloom && s.weather === 'frost' && stage >= 3) {
             ctx.fillStyle = 'rgba(255,255,255,0.9)';
             for (let k = 0; k < 3; k += 1) {
@@ -922,7 +860,6 @@ export function createRenderer(canvas) {
       if (plot.pest) drawPest(plot, r, t);
       if (plot.swarm > 0) drawSwarm(plot, r, t);
       if (plot.crow) drawCrow(plot, r, t);
-      // Glass Cloche: unmistakable leaded-glass dome.
       if (plot.cloche) {
         ctx.fillStyle = 'rgba(103,169,201,0.22)';
         ctx.beginPath();
@@ -944,7 +881,6 @@ export function createRenderer(canvas) {
         ctx.ellipse(r.x + r.w / 2 - 12, r.y + r.h - 30, 8, 3, -0.5, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Shade Net: mesh lines over the bed.
       if (plot.shadeNet) {
         ctx.strokeStyle = 'rgba(30,36,33,0.35)';
         ctx.lineWidth = 1;
@@ -959,7 +895,6 @@ export function createRenderer(canvas) {
           ctx.stroke();
         }
       }
-      // Neem leaf-shield icon.
       if (plot.neemDays > 0) {
         ctx.fillStyle = PALETTE.teal;
         ctx.beginPath();
@@ -970,7 +905,6 @@ export function createRenderer(canvas) {
         ctx.textAlign = 'center';
         ctx.fillText('\u2713', r.x + 14, r.y + r.h - 11);
       }
-      // Salvia ward ring on hover when the hovered plot is warded.
       if (s.hoverPlot === i && plot.cropId) {
         const warded = neighboursOf(i).some((n) => {
           const q = s.plots[n];
@@ -991,13 +925,11 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     }
-    // Transient counterplay effects.
     for (const fx of s.fx) {
       if (fx.type === 'ladybug') drawLadybugFx(fx, t);
       else if (fx.type === 'neem') drawNeemFx(fx);
     }
   }
-
   function drawPollenRibbons(world, t) {
     const s = world.state;
     ctx.strokeStyle = 'rgba(123,75,148,0.75)';
@@ -1029,7 +961,6 @@ export function createRenderer(canvas) {
       }
     }
   }
-
   function drawInspector(world) {
     const s = world.state;
     const idx = s.hoverPlot >= 0 ? s.hoverPlot : s.selectedPlot;
@@ -1073,7 +1004,6 @@ export function createRenderer(canvas) {
     const stage = stageOf(plot);
     text(crop.name, x + 14, y + 68, 15, PALETTE.ink, 'left', FONT_SERIF, 600);
     text(crop.latin, x + 14, y + 86, 12, PALETTE.moss, 'left', FONT_SERIF, 400);
-    // 5-pip growth tracker.
     for (let p = 0; p < 5; p += 1) {
       ctx.fillStyle = p <= Math.max(0, stage) ? PALETTE.teal : '#D4CEC0';
       ctx.beginPath();
@@ -1092,7 +1022,6 @@ export function createRenderer(canvas) {
     const price = unitPrice(crop.id, s.market.prices);
     const demand = s.market.prices[crop.id];
     text(`Market ${price}g ${demand ? `· ${demand.demand} ${demand.trend === 'up' ? '\u2191' : demand.trend === 'down' ? '\u2193' : '\u2192'}` : ''}${plot.cloche ? ' · \u{1F9CA} Cloche' : ''}${plot.shadeNet ? ' · Shade Net' : ''}`, x + 14, y + 162, 12, PALETTE.moss, 'left');
-    // Action buttons.
     pill(x + 14, y + 170, 78, 22, PALETTE.teal, PALETTE.teal);
     text('Harvest', x + 53, y + 185, 11, '#FFFFFF', 'center', FONT_SANS, 600);
     pill(x + 100, y + 170, 78, 22, PALETTE.parchment, PALETTE.border);
@@ -1100,50 +1029,42 @@ export function createRenderer(canvas) {
     pill(x + 186, y + 170, 78, 22, PALETTE.parchment, PALETTE.border);
     text('Uproot', x + 225, y + 185, 11, PALETTE.ink, 'center', FONT_SANS, 600);
   }
-
-  // ---- HUD bar ----
   function drawHud(world) {
     const s = world.state;
     ctx.fillStyle = PALETTE.hud;
     ctx.fillRect(0, 0, FIELD.width, 54);
     const rank = RANKS[s.rank || 0];
     text(`\u{1F33F} ${rank.name}`, 16, 34, 14, PALETTE.hudText, 'left', FONT_SERIF, 600);
-    // Season wheel.
     const seasonName = world.season();
     const seasonIcon = { Spring: '\u{1F338}', Summer: '\u2600\uFE0F', Autumn: '\u{1F342}', Winter: '\u2744\uFE0F' }[seasonName];
     pill(210, 10, 160, 34, '#3A352C', '#5A5344');
     text(`${seasonIcon} ${seasonName} · Day ${world.dayOfSeason()}/7`, 290, 33, 13, PALETTE.hudText, 'center', FONT_SANS, 600);
-    // 2-day forecast chips.
     pill(378, 10, 110, 34, '#3A352C', '#5A5344');
     text(`${WEATHER_ICON[s.weather]} ${WEATHER_LABEL[s.weather]}`, 433, 33, 12, PALETTE.hudText, 'center');
     pill(494, 10, 110, 34, '#3A352C', '#5A5344');
     text(`\u2192 ${WEATHER_ICON[s.weatherTomorrow]} ${WEATHER_LABEL[s.weatherTomorrow]}`, 549, 33, 12, '#B8CED8', 'center');
-    // Invasion warning chip.
     if (s.invasionWarn || s.invasion.active) {
       const label = s.invasion.active ? 'SWARM!' : 'SWARM TOMORROW';
       pill(610, 10, 120, 34, PALETTE.crimson, '#8A2A26');
       text(`\u26A0 ${label}`, 670, 33, 12, '#FFFFFF', 'center', FONT_SANS, 600);
     }
-    // Resource pills.
     const pills = [
       [`\u{1FA99} ${Math.round(s.gold)}g`, '#D49A2A'],
       [`\u{1F4A7} ${s.water}/${world.waterCap()}`, '#3A86A8'],
       [`\u{1F331} ${s.compost}`, '#6D8B3A'],
       [`\u{1F33F} ${world.herbariumCount()}/24`, '#7B4B94'],
     ];
-    let px = 736;
+    let px = 732;
     for (const [label, color] of pills) {
-      const w = 30 + label.length * 7.2;
+      const w = 22 + [...label].length * 7;
       pill(px, 10, w, 34, '#3A352C', '#5A5344');
       text(label, px + w / 2, 33, 13, color, 'center', FONT_SANS, 600);
       px += w + 6;
     }
-    // Live Ribbon Meter.
     const ribbon = world.ribbonNow();
     const rx = 1040;
     pill(rx, 10, 130, 34, ribbon.tier.color, '#5A5344');
     text(`\u{1F3C5} ${ribbon.total} · ${ribbon.tier.short}`, rx + 65, 33, 11, '#FFFFFF', 'center', FONT_SANS, 600);
-    // Speed controls.
     const speeds = [['II', 0], ['1\u00D7', 1], ['2\u00D7', 2]];
     let sx = 1178;
     for (const [label, v] of speeds) {
@@ -1151,10 +1072,7 @@ export function createRenderer(canvas) {
       text(label, sx + 15, 33, 12, s.speed === v ? '#2E2A22' : PALETTE.hudText, 'center', FONT_SANS, 600);
       sx += 34;
     }
-    // End Day button — moved into the ticker row (see drawTicker) to keep the
-    // HUD readable; the HUD keeps speed only.
   }
-
   function drawTicker(world) {
     const s = world.state;
     const msg = s.events[0] || 'Welcome to Briarglass Terraces — plant your first seeds.';
@@ -1163,8 +1081,6 @@ export function createRenderer(canvas) {
     pill(889, 60, 64, 26, PALETTE.gold, '#B07840');
     text('End Day', 921, 78, 12, '#2E2A22', 'center', FONT_SANS, 600);
   }
-
-  // ---- workbench ----
   const TOOLS = [
     { id: 'trowel', icon: '\u{1FA8F}', label: 'Trowel', key: '1' },
     { id: 'can', icon: '\u{1F6B0}', label: 'Watering Can', key: '2' },
@@ -1176,7 +1092,6 @@ export function createRenderer(canvas) {
     { id: 'ladybug', icon: '\u{1F41E}', label: 'Ladybug Jar', key: '8' },
     { id: 'cloche', icon: '\u{1F9CA}', label: 'Glass Cloche', key: '9' },
   ];
-
   function drawWorkbench(world) {
     const s = world.state;
     ctx.fillStyle = '#D8CDB2';
@@ -1198,7 +1113,6 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = 1;
       x += 80;
     }
-    // Seed pouch selector.
     const SHORT = { radish: 'Radish', lettuce: 'Lettuce', pea: 'Sugar Pea', daisy: 'Sun-Daisy', carrot: 'Carrot', tomato: 'Tomato', lavender: 'Lavender', corn: 'Sweetcorn', strawberry: 'Strawberry', pumpkin: 'Pumpkin', turnip: 'Turnip', saffron: 'Saffron', orchid: 'Orchid', melon: 'Melon', delphinium: 'Delphinium', dahlia: 'Dahlia', hellebore: 'Hellebore', moonribbon: 'Moonribbon', poppy: 'Poppy', salvia: 'Salvia', 'rose-radish': 'Rose-Radish', 'sun-lavender': 'Sun-Lavender', 'cinder-pumpkin': 'Cinder-Glow', 'frost-orchid': 'Frost-Orchid' };
     const owned = CROPS.filter((c) => !c.hybrid && (s.seeds[c.id] || 0) > 0);
     text('SEED POUCH', 748, 660, 11, PALETTE.moss, 'left', FONT_SANS, 600);
@@ -1212,12 +1126,10 @@ export function createRenderer(canvas) {
       sx += 80;
     }
     if (owned.length === 0) text('No seeds — visit the Apothecary.', 748, 690, 12, PALETTE.alert, 'left');
-    // Fertilizer selector + crate summary.
     const fert = FERTILIZERS.find((f) => f.id === s.fertSel);
     text('FERTILIZER', 1080, 660, 11, PALETTE.moss, 'left', FONT_SANS, 600);
     text(`${fert.name} \u00D7${s.fertSel === 'compost' ? s.compost : (s.fert[s.fertSel] || 0)}`, 1080, 680, 12, PALETTE.ink, 'left', FONT_SANS, 600);
     text(`Harvest crate: ${world.crateCount()} crops`, 1080, 700, 12, PALETTE.moss, 'left');
-    // Drawer buttons.
     pill(16, 600, 150, 30, PALETTE.parchment, PALETTE.border);
     text('\u{1F6D2} Apothecary (B)', 91, 620, 13, PALETTE.ink, 'center', FONT_SANS, 600);
     pill(174, 600, 150, 30, PALETTE.parchment, PALETTE.border);
@@ -1227,8 +1139,6 @@ export function createRenderer(canvas) {
     pill(490, 600, 150, 30, PALETTE.parchment, PALETTE.border);
     text('\u{1F3C5} Show Report (R)', 565, 620, 13, PALETTE.ink, 'center', FONT_SANS, 600);
   }
-
-  // ---- drawers ----
   function drawDrawer(world) {
     const s = world.state;
     if (!s.drawer) return;
@@ -1242,7 +1152,6 @@ export function createRenderer(canvas) {
     else if (s.drawer === 'herbarium') drawHerbarium(world, dx);
     else if (s.drawer === 'report') drawReport(world, dx);
   }
-
   function drawShop(world, dx) {
     const s = world.state;
     text('APOTHECARY', dx + 20, 88, 20, PALETTE.ink, 'left', FONT_SERIF, 600);
@@ -1314,7 +1223,6 @@ export function createRenderer(canvas) {
       text('Clearing permits: click any briar bed.', dx + 20, 620, 12, PALETTE.moss, 'left');
     }
   }
-
   function drawMarket(world, dx) {
     const s = world.state;
     text('CONSERVATORY MARKET STALL', dx + 20, 88, 19, PALETTE.ink, 'left', FONT_SERIF, 600);
@@ -1382,13 +1290,11 @@ export function createRenderer(canvas) {
       text('species in a season pushes it toward Glut.', dx + 20, 618, 12, PALETTE.moss, 'left');
     }
   }
-
   function drawHerbarium(world, dx) {
     const s = world.state;
     text('BRIARGLASS BOTANICAL ALMANAC', dx + 20, 88, 18, PALETTE.ink, 'left', FONT_SERIF, 600);
     text(`${world.herbariumCount()}/24 species bloomed`, dx + 20, 108, 13, PALETTE.moss, 'left');
     const sel = CROP_BY_ID[s.almanacSel] || CROPS[0];
-    // Specimen plate: 5 growth stages side by side.
     pill(dx + 16, 122, 368, 96, '#FFFFFF', PALETTE.border);
     text(sel.name, dx + 28, 146, 14, PALETTE.ink, 'left', FONT_SERIF, 600);
     text(sel.latin, dx + 28, 164, 11, PALETTE.moss, 'left', FONT_SERIF, 400);
@@ -1419,19 +1325,16 @@ export function createRenderer(canvas) {
       y += 38;
     }
   }
-
   function drawReport(world, dx) {
     const s = world.state;
     const rep = s.report || { season: world.season(), ribbon: world.ribbonNow(), revenue: s.seasonEarned, orders: s.ordersDone, prize: 0, endingGold: s.gold };
     const ribbon = rep.ribbon;
     text('GLASSHOUSE SHOW — SEASON REPORT', dx + 20, 88, 17, PALETTE.ink, 'left', FONT_SERIF, 600);
     text(`${rep.season} · judged at the close of Day 7`, dx + 20, 108, 12, PALETTE.moss, 'left');
-    // Hero ribbon badge.
     pill(dx + 16, 122, 368, 84, ribbon.tier.color, ribbon.tier.color);
     text('\u{1F3C5}', dx + 60, 178, 40, '#FFFFFF', 'center');
     text(`${ribbon.total} / 100`, dx + 110, 162, 26, '#FFFFFF', 'left', FONT_SERIF, 600);
     text(ribbon.tier.name, dx + 110, 188, 14, '#FFFFFF', 'left', FONT_SANS, 600);
-    // Rubric bars.
     const rows = [
       ['Bloom Density', ribbon.density, 30],
       ['Species Harmony', ribbon.harmony, 25],
@@ -1453,18 +1356,14 @@ export function createRenderer(canvas) {
       text(b, dx + 120, y + 18, 11, PALETTE.gold, 'center', FONT_SANS, 600);
       y += 32;
     }
-    // Economy strip.
     pill(dx + 16, y + 6, 368, 64, '#FFFFFF', PALETTE.border);
     text(`Harvest revenue ${Math.round(rep.revenue)}g · Orders ${rep.orders} · Prize +${rep.prize}g`, dx + 200, y + 30, 12, PALETTE.ink, 'center', FONT_SANS, 600);
     text(`Ending treasury: ${Math.round(rep.endingGold)}g`, dx + 200, y + 52, 12, PALETTE.moss, 'center');
-    // Footer actions.
     pill(dx + 16, 576, 176, 40, PALETTE.teal, PALETTE.teal);
     text('Begin Next Season', dx + 104, 601, 13, '#FFFFFF', 'center', FONT_SANS, 600);
     pill(dx + 200, 576, 184, 40, PALETTE.parchment, PALETTE.border);
     text('Download Postcard (PNG)', dx + 292, 601, 13, PALETTE.ink, 'center', FONT_SANS, 600);
   }
-
-  // ---- title overlay ----
   function drawTitle(world) {
     const s = world.state;
     ctx.fillStyle = 'rgba(36,41,34,0.45)';
@@ -1489,7 +1388,6 @@ export function createRenderer(canvas) {
     const best = s.bestRibbon || 0;
     text(`Best Ribbon: ${best}/100 · Species discovered: ${world.herbariumCount()}/24`, 640, 576, 12, PALETTE.moss, 'center');
   }
-
   function drawVictory(world) {
     const s = world.state;
     if (!s.victory) return;
@@ -1504,14 +1402,12 @@ export function createRenderer(canvas) {
     pill(520, 420, 240, 44, PALETTE.gold, '#B07840');
     text('Keep Gardening', 640, 448, 16, '#2E2A22', 'center', FONT_SANS, 600);
   }
-
   function drawToast(world) {
     const s = world.state;
     if (!s.toast) return;
     pill(880, 596, 380, 32, 'rgba(46,42,34,0.92)', '#5A5344');
     text(s.toast, 1070, 617, 13, PALETTE.hudText, 'center');
   }
-
   function drawPopups(world) {
     const s = world.state;
     for (const p of s.popups) {
@@ -1522,8 +1418,6 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = 1;
     }
   }
-
-  /** Paint one frame. `screen` is 'title' or 'play'; `t` is the animation clock. */
   function draw(world, screen, t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#2E2A22';
@@ -1540,13 +1434,10 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_TITLE) drawTitle(world);
     drawVictory(world);
   }
-
   resize();
   window.addEventListener('resize', resize);
   return { draw, plotRect, stageOf };
 }
-
-// ---- hit regions: pure geometry, shared by input handling ----
 export function hitRegions(world) {
   const s = world.state;
   const regions = [];
@@ -1556,38 +1447,31 @@ export function hitRegions(world) {
   }
   regions.push({ id: 'barrel', x: 40, y: 180, w: 84, h: 110 });
   regions.push({ id: 'stall', x: 1120, y: 520, w: 140, h: 84 });
-  // HUD: ribbon meter + speed controls; End Day lives in the ticker row.
   regions.push({ id: 'ribbon', x: 1040, y: 10, w: 130, h: 34 });
   regions.push({ id: 'speed:0', x: 1178, y: 10, w: 30, h: 34 });
   regions.push({ id: 'speed:1', x: 1212, y: 10, w: 30, h: 34 });
   regions.push({ id: 'speed:2', x: 1246, y: 10, w: 30, h: 34 });
   regions.push({ id: 'endday', x: 889, y: 60, w: 64, h: 26 });
-  // Workbench tools (9).
   const toolIds = ['trowel', 'can', 'shears', 'net', 'scoop', 'press', 'neem', 'ladybug', 'cloche'];
   toolIds.forEach((id, i) => regions.push({ id: `tool:${id}`, x: 12 + i * 80, y: 648, w: 76, h: 60 }));
-  // Seed pouch packets.
   const owned = CROPS.filter((c) => !c.hybrid && (s.seeds[c.id] || 0) > 0).slice(0, 4);
   owned.forEach((crop, i) => regions.push({ id: `seed:${crop.id}`, x: 748 + i * 80, y: 664, w: 76, h: 44 }));
   regions.push({ id: 'fertcycle', x: 1080, y: 664, w: 180, h: 44 });
-  // Drawer buttons.
   regions.push({ id: 'drawer:shop', x: 16, y: 600, w: 150, h: 30 });
   regions.push({ id: 'drawer:market', x: 174, y: 600, w: 150, h: 30 });
   regions.push({ id: 'drawer:herbarium', x: 332, y: 600, w: 150, h: 30 });
   regions.push({ id: 'drawer:report', x: 490, y: 600, w: 150, h: 30 });
-  // Inspector action buttons (when a planted plot is selected/hovered).
   const idx = s.hoverPlot >= 0 ? s.hoverPlot : s.selectedPlot;
   if (idx >= 0 && s.plots[idx] && s.plots[idx].cropId && !s.plots[idx].locked) {
     regions.push({ id: 'insp:harvest', x: 38, y: 558, w: 78, h: 22 });
     regions.push({ id: 'insp:cloche', x: 124, y: 558, w: 78, h: 22 });
     regions.push({ id: 'insp:uproot', x: 210, y: 558, w: 78, h: 22 });
   }
-  // Title buttons.
   regions.push({ id: 'title:begin', x: 490, y: 336, w: 300, h: 46 });
   regions.push({ id: 'title:showcase', x: 490, y: 392, w: 300, h: 46 });
   regions.push({ id: 'title:challenge', x: 490, y: 448, w: 300, h: 46 });
   if (s.hasSave) regions.push({ id: 'title:continue', x: 490, y: 504, w: 300, h: 46 });
   if (s.victory) regions.push({ id: 'victory:ok', x: 520, y: 420, w: 240, h: 44 });
-  // Drawer close + tabs + rows.
   if (s.drawer) {
     const dx = FIELD.width - 400;
     regions.push({ id: 'drawer:close', x: dx + 360, y: 66, w: 28, h: 28 });

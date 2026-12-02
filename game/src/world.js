@@ -1,16 +1,3 @@
-// Briarglass Terraces v2 — the game's rules and state, with no drawing and
-// no browser in it. Every roll comes from the seeded PRNG, so two runs from
-// the same seed play out identically. step() advances one real second of
-// play; endDay() runs the dawn tick. Nothing here touches Date or
-// Math.random.
-//
-// v2 adds: 24 plots on three tiers, deterministic weather (Rain / Drought /
-// Frost with a 2-day forecast), the seasonal Pest-Invasion event with
-// Ladybug / Neem / Salvia counterplay, the Market Stall economy (Scarce /
-// Steady / Glut prices + anti-monoculture feedback + Seasonal Buyer Orders),
-// Glass Cloches and Shade Nets, and the 0-100 Garden-Show Ribbon judged at
-// the close of every season's Day 7.
-
 import {
   CLEAR_TIERS, CISTERN_CAPACITY, CISTERN_CAPACITY_UPGRADED, DAYS_PER_SEASON,
   INVASION_DAY, PLOT_COUNT, SEASONS, START_COMPOST, START_GOLD,
@@ -28,7 +15,6 @@ import {
   hasAuraNeighbour, hasWardNeighbour, invasionCleared, invasionPestFor,
   neighboursOfIndex, spreadInvasion, startInvasion,
 } from './invasion.js';
-
 export const TOOL_TROWEL = 'trowel';
 export const TOOL_CAN = 'can';
 export const TOOL_SHEARS = 'shears';
@@ -38,27 +24,22 @@ export const TOOL_PRESS = 'press';
 export const TOOL_NEEM = 'neem';
 export const TOOL_LADYBUG = 'ladybug';
 export const TOOL_CLOCHE = 'cloche';
-
 export const PEST_APHID = 'aphid';
 export const PEST_SLUG = 'slug';
 export const PEST_BLIGHT = 'blight';
 export const PEST_BINDWEED = 'bindweed';
-
 export function neighboursOf(index) {
   return neighboursOfIndex(index, PLOT_COUNT);
 }
-
 function newPlot(index, locked) {
   return {
     index, locked, cropId: null, growth: 0, moisture: 55, fertility: 60,
     pest: null, pestAge: 0, wiltDays: 0, wilted: false, boneMeal: false,
     kelp: false, mulchDays: 0, regrowsLeft: 0, precisionOk: true,
     hybridSeed: null, crow: null, giant: false,
-    // v2 fields
     cloche: false, shadeNet: false, swarm: 0, neemDays: 0, frostbitten: false,
   };
 }
-
 export function createWorld(seed) {
   const random = createRandom(seed);
   const state = {
@@ -103,7 +84,6 @@ export function createWorld(seed) {
     harvests: 0,
     started: false,
     showcase: false,
-    // season bookkeeping for the Ribbon
     seasonWilts: 0,
     seasonEarned: 0,
     ordersDone: 0,
@@ -111,7 +91,6 @@ export function createWorld(seed) {
     report: null, // the last judged season report
   };
   for (let i = 0; i < PLOT_COUNT; i += 1) state.plots.push(newPlot(i, i >= START_UNLOCKED));
-
   function season() {
     return SEASONS[Math.floor((state.totalDay - 1) / DAYS_PER_SEASON) % 4];
   }
@@ -144,7 +123,6 @@ export function createWorld(seed) {
       pestFree: state.pestFree, invasionCleared: state.invasion.cleared,
     });
   }
-
   function rollDemand() {
     const s = season();
     const pool = CROPS.filter((c) => !c.hybrid && (c.seasons.includes(s) || c.seasons.includes('All')));
@@ -153,7 +131,6 @@ export function createWorld(seed) {
     if (second === first && pool.length > 1) second = pool[(pool.indexOf(CROP_BY_ID[first]) + 1) % pool.length].id;
     state.demand = [first, second];
   }
-
   function seasonFactor(crop) {
     const s = season();
     if (crop.seasons.includes('All')) return 1;
@@ -164,7 +141,6 @@ export function createWorld(seed) {
     }
     return 0.25;
   }
-
   function moistureFactor(plot) {
     if (plot.moisture <= 0) return 0;
     if (plot.moisture < 35) return 0.45;
@@ -172,23 +148,19 @@ export function createWorld(seed) {
     if (plot.moisture <= 90) return 0.9;
     return 0.5; // waterlogged
   }
-
   function fertilityFactor(plot) {
     if (plot.fertility > 70) return 1.25;
     if (plot.fertility < 30) return 0.75;
     return 1;
   }
-
   function growthRate(plot) {
     const crop = CROP_BY_ID[plot.cropId];
     let rate = (1 / crop.grow) * seasonFactor(crop) * moistureFactor(plot) * fertilityFactor(plot);
     if (plot.boneMeal) rate *= 1.35;
-    // Briarflame Poppy aura: neighbours bloom 15% faster.
     if (hasAuraNeighbour(plot.index, state, 'bloom')) rate *= 1.15;
     if (season() === 'Spring' && (crop.shape === 'leafy' || crop.shape === 'root')) rate *= 1.15;
     return rate;
   }
-
   function dailyEvap(plot) {
     const crop = CROP_BY_ID[plot.cropId];
     let evap = crop ? crop.water : 15;
@@ -201,7 +173,6 @@ export function createWorld(seed) {
     if (plot.mulchDays > 0) evap *= 0.5;
     return evap;
   }
-
   function maybeSpawnPest(plot) {
     if (plot.pest || plot.wilted) return;
     if (!plot.cropId) {
@@ -237,7 +208,6 @@ export function createWorld(seed) {
       }
     }
   }
-
   function maybeCrow() {
     const s = season();
     if (s !== 'Summer' && s !== 'Autumn') return;
@@ -250,7 +220,6 @@ export function createWorld(seed) {
     target.crow = { timer: 6 };
     log('A rook is swooping toward the sweetcorn — click it!');
   }
-
   function maybeHybrid() {
     for (let i = 0; i < PLOT_COUNT; i += 1) {
       const a = state.plots[i];
@@ -272,7 +241,6 @@ export function createWorld(seed) {
       }
     }
   }
-
   function spreadBlight() {
     for (let i = 0; i < PLOT_COUNT; i += 1) {
       const p = state.plots[i];
@@ -288,13 +256,11 @@ export function createWorld(seed) {
       }
     }
   }
-
   function applyWeather() {
     if (state.weather === 'rain') {
       for (const p of state.plots) {
         if (!p.locked && !p.cloche) p.moisture = Math.min(100, p.moisture + RAIN_WATER);
       }
-      // Rain washes away one mild pest stack.
       const mild = state.plots.find((p) => p.pest === PEST_APHID && p.pestAge === 0);
       if (mild) {
         mild.pest = null;
@@ -315,7 +281,6 @@ export function createWorld(seed) {
       log('Frost! Non-hardy beds pause unless cloches or the heater guard them.');
     }
   }
-
   function checkRank() {
     const rank = rankFor(herbariumCount());
     if (rank > (state.rank ?? 0)) {
@@ -333,8 +298,6 @@ export function createWorld(seed) {
       }
     }
   }
-
-  /** Judge the season at the close of Day 7: ribbon, prize, report. */
   function judgeSeason(closedSeason) {
     const ribbon = ribbonNow();
     const prize = ribbon.tier.prize;
@@ -351,15 +314,12 @@ export function createWorld(seed) {
     };
     log(`Season judged: ${ribbon.total}/100 — ${ribbon.tier.short}! Prize +${prize}g.`);
     state.drawer = 'report';
-    // Reset the next season's bookkeeping.
     state.seasonWilts = 0;
     state.seasonEarned = 0;
     state.ordersDone = 0;
     state.pestFree = false;
     state.market.soldThisSeason = {};
   }
-
-  /** The dawn tick: weather, invasion, growth, moisture, pests, market. */
   function endDay() {
     const closingSeason = season();
     const closingDay = dayOfSeason();
@@ -375,8 +335,6 @@ export function createWorld(seed) {
       state.market.orders = genOrders(random, s);
       log(`New season: ${s}. Three buyer orders pinned at the Market Stall.`);
     }
-
-    // Invasion schedule: warn on Day 3, land on Day 4, spread each dawn.
     if (dayOfSeason() === INVASION_DAY - 1 && !state.invasion.active && state.invasion.season !== s) {
       state.invasionWarn = { pest: invasionPestFor(s), tier: 1 };
       log(`Warning: a ${invasionPestFor(s) === 'aphid' ? 'Aphid Cloud' : invasionPestFor(s) === 'borer' ? 'Glasswing Borer Wave' : 'Conservatory Scale Swarm'} gathers — it lands tomorrow!`);
@@ -398,7 +356,6 @@ export function createWorld(seed) {
           : 'Invasion cleared. The terraces breathe again.');
       }
     }
-
     for (const plot of state.plots) {
       if (plot.locked) continue;
       if (plot.neemDays > 0) plot.neemDays -= 1;
@@ -419,7 +376,6 @@ export function createWorld(seed) {
           plot.wiltDays = 0;
         }
         if (plot.cropId === 'orchid' && (plot.moisture < 40 || plot.moisture > 75)) plot.precisionOk = false;
-        // Frost: non-hardy growth pauses and takes Frostbite unless guarded.
         const frostPaused = growthBlockedByFrost(state.weather, crop, plot.cloche, hasHeater());
         if (frostPaused) {
           if (!plot.frostbitten) {
@@ -447,12 +403,8 @@ export function createWorld(seed) {
     maybeHybrid();
     spreadBlight();
     checkRank();
-    // Season close: Day 7 just ended.
     if (closingDay === DAYS_PER_SEASON) judgeSeason(closingSeason);
   }
-
-  // ---- player actions (all return {ok, msg}) ----
-
   function plant(index) {
     const plot = state.plots[index];
     if (plot.locked) return buyClearing();
@@ -487,7 +439,6 @@ export function createWorld(seed) {
     plot.giant = crop.giant ? chance(random, crop.giant) : false;
     return { ok: true, msg: `Planted ${crop.name}.` };
   }
-
   function buyClearing() {
     const tier = CLEAR_TIERS.find((t) => t.plots.some((i) => state.plots[i].locked));
     if (!tier) return { ok: false, msg: 'Every terrace is already cleared.' };
@@ -496,7 +447,6 @@ export function createWorld(seed) {
     for (const i of tier.plots) state.plots[i].locked = false;
     return { ok: true, msg: `Briars cleared — ${tier.plots.length} new beds!` };
   }
-
   function water(index) {
     const plot = state.plots[index];
     if (plot.locked) return { ok: false, msg: 'Briars first — clear this bed.' };
@@ -507,7 +457,6 @@ export function createWorld(seed) {
     plot.wiltDays = 0;
     return { ok: true, msg: '' };
   }
-
   function harvestValue(crop, stars, plot) {
     let value = crop.sell * STAR_MULT[stars];
     if (plot.giant) value *= 2.5;
@@ -520,7 +469,6 @@ export function createWorld(seed) {
     if (state.upgrades.hive && crop.shape === 'flower') value *= 1.15;
     return Math.round(value);
   }
-
   function rollStars(plot, shearsBonus) {
     const crop = CROP_BY_ID[plot.cropId];
     let r = random();
@@ -534,13 +482,11 @@ export function createWorld(seed) {
     if (plot.kelp && stars < 2) stars = 2;
     if (plot.pest === PEST_APHID) stars = Math.min(stars, 2);
     if (plot.frostbitten) stars = Math.min(stars, 2);
-    // Fragile Moonribbon: unshielded in Drought/Frost, quality collapses.
     if (crop.fragile && (state.weather === 'drought' || state.weather === 'frost') && !plot.cloche) {
       stars = 1;
     }
     return stars;
   }
-
   function harvest(index, shearsBonus) {
     const plot = state.plots[index];
     if (!plot.cropId) return { ok: false, msg: 'Nothing to harvest here.' };
@@ -577,7 +523,6 @@ export function createWorld(seed) {
     }
     return { ok: true, msg: `Harvested ${crop.name} \u2605${stars} — worth ${value}g at market.`, value, stars, cropId: crop.id };
   }
-
   function clearPest(index) {
     const plot = state.plots[index];
     if (plot.crow) {
@@ -598,7 +543,6 @@ export function createWorld(seed) {
     popup(index, '+5g bounty', '#D49A2A');
     return { ok: true, msg: `Cleared the ${pest}. +5g conservation bounty.` };
   }
-
   function clearDead(index) {
     const plot = state.plots[index];
     if (plot.wilted) {
@@ -620,7 +564,6 @@ export function createWorld(seed) {
     }
     return { ok: false, msg: 'Nothing to dig up here.' };
   }
-
   function fertilize(index) {
     const plot = state.plots[index];
     if (plot.locked) return { ok: false, msg: 'Clear the briars first.' };
@@ -649,7 +592,6 @@ export function createWorld(seed) {
     plot.mulchDays = 5;
     return { ok: true, msg: 'Peat mulch — evaporation halved for 5 days.' };
   }
-
   function extractSeeds(index) {
     const plot = state.plots[index];
     if (!state.upgrades.press) return { ok: false, msg: 'Buy the Heirloom Seed Press first.' };
@@ -657,9 +599,6 @@ export function createWorld(seed) {
     state.seeds[plot.cropId] = (state.seeds[plot.cropId] || 0) + 2;
     return { ok: true, msg: `Pressed 2 ${CROP_BY_ID[plot.cropId].name} seeds from the prize crop.` };
   }
-
-  // ---- v2 counterplay tools ----
-
   function sprayNeem(index) {
     const plot = state.plots[index];
     if (plot.locked) return { ok: false, msg: 'Briars first — clear this bed.' };
@@ -683,7 +622,6 @@ export function createWorld(seed) {
     plot.pestAge = 0;
     return { ok: true, msg: 'Neem spray clears the pest.' };
   }
-
   function releaseLadybugs(index) {
     const plot = state.plots[index];
     if (plot.locked) return { ok: false, msg: 'Briars first — clear this bed.' };
@@ -704,7 +642,6 @@ export function createWorld(seed) {
     }
     return { ok: true, msg: 'Ladybugs arc across the bed and eat the swarm!' };
   }
-
   function placeCloche(index) {
     const plot = state.plots[index];
     if (plot.locked) return { ok: false, msg: 'Briars first — clear this bed.' };
@@ -719,13 +656,11 @@ export function createWorld(seed) {
     plot.frostbitten = false;
     return { ok: true, msg: 'Glass Cloche set — this bed is frost-proof.' };
   }
-
   function refillCan() {
     if (state.water >= waterCap()) return { ok: false, msg: 'The can is already full.' };
     state.water = waterCap();
     return { ok: true, msg: `Can refilled — ${waterCap()} charges of rainwater.` };
   }
-
   function buySeed(id) {
     const crop = CROP_BY_ID[id];
     if (!crop || crop.hybrid) return { ok: false, msg: 'That seed cannot be bought.' };
@@ -737,7 +672,6 @@ export function createWorld(seed) {
     state.seeds[id] = (state.seeds[id] || 0) + 1;
     return { ok: true, msg: `Bought 1 ${crop.name} seed.` };
   }
-
   function buyFertilizer(id) {
     const fert = FERTILIZERS.find((f) => f.id === id);
     if (!fert) return { ok: false, msg: 'Unknown amendment.' };
@@ -752,12 +686,10 @@ export function createWorld(seed) {
     state.fert[id] = (state.fert[id] || 0) + 1;
     return { ok: true, msg: `Bought 1 ${fert.name}.` };
   }
-
   function buySupply(id, applyToSelected) {
     const def = SUPPLIES.find((s) => s.id === id);
     if (!def) return { ok: false, msg: 'Unknown supply.' };
     if (state.gold < def.cost) return { ok: false, msg: `Need ${def.cost}g for ${def.name}.` };
-    // Cloches and Shade Nets go straight onto the selected bed when possible.
     if (applyToSelected && (id === 'cloche' || id === 'shade')) {
       const idx = state.selectedPlot;
       if (idx >= 0 && !state.plots[idx].locked) {
@@ -779,7 +711,6 @@ export function createWorld(seed) {
     state.supplies[id] = (state.supplies[id] || 0) + 1;
     return { ok: true, msg: `Bought 1 ${def.name}.` };
   }
-
   function buyUpgradeById(id) {
     const defs = {
       cistern: { cost: 85 }, sprinklers: { cost: 140 }, scarecrow: { cost: 120 },
@@ -802,7 +733,6 @@ export function createWorld(seed) {
     state.upgrades[id] = true;
     return { ok: true, msg: 'Upgrade installed — watch the garden change!' };
   }
-
   function sellCrop(id, stars) {
     const entry = state.crate[id];
     if (!entry || (entry[stars] || 0) <= 0) return { ok: false, msg: 'None of that quality in the crate.' };
@@ -821,7 +751,6 @@ export function createWorld(seed) {
     state.market.soldThisSeason[id] = (state.market.soldThisSeason[id] || 0) + 1;
     return { ok: true, msg: `Sold ${crop.name} \u2605${stars} for ${value}g.`, value };
   }
-
   function sellAll() {
     let total = 0;
     let count = 0;
@@ -836,7 +765,6 @@ export function createWorld(seed) {
     if (count === 0) return { ok: false, msg: 'The harvest crate is empty.' };
     return { ok: true, msg: `Sold ${count} crops for ${total}g!`, value: total };
   }
-
   function deliverOrder(index) {
     const order = state.market.orders[index];
     if (!order) return { ok: false, msg: 'No such order.' };
@@ -852,20 +780,16 @@ export function createWorld(seed) {
     if (order.rewardItem) state.supplies[order.rewardItem] = (state.supplies[order.rewardItem] || 0) + 1;
     return { ok: true, msg: `Delivered to ${order.name}! +${order.reward}g${order.rewardItem ? ' + 1 supply' : ''}.` };
   }
-
   function crateCount() {
     let n = 0;
     for (const id of Object.keys(state.crate)) for (let s = 1; s <= 3; s += 1) n += state.crate[id][s] || 0;
     return n;
   }
-
   function seedCount() {
     let n = 0;
     for (const id of Object.keys(state.seeds)) n += state.seeds[id] || 0;
     return n;
   }
-
-  /** One real second of play: advance the day clock, crow timers, popups, fx. */
   function step(dt) {
     if (state.speed === 0 || !state.started) return;
     const daySeconds = 30 / state.speed;
@@ -891,8 +815,6 @@ export function createWorld(seed) {
     state.fx = state.fx.filter((f) => f.age < 2.5);
     if (state.gold > state.bestGold) state.bestGold = state.gold;
   }
-
-  /** Apply a tool to a plot (or a prop). Returns {ok, msg}. */
   function applyTool(index) {
     const plot = state.plots[index];
     if (plot.crow) return clearPest(index);
@@ -907,12 +829,10 @@ export function createWorld(seed) {
     if (state.tool === TOOL_NEEM) return sprayNeem(index);
     if (state.tool === TOOL_LADYBUG) return releaseLadybugs(index);
     if (state.tool === TOOL_CLOCHE) return placeCloche(index);
-    // Trowel: smart default — harvest ripe crops, else plant.
     if (plot.cropId && plot.growth >= 1 && !plot.wilted) return harvest(index, false);
     if (plot.wilted || (plot.cropId && plot.pest === PEST_BINDWEED)) return clearDead(index);
     return plant(index);
   }
-
   function serialize() {
     return JSON.stringify({
       seed: state.seed, totalDay: state.totalDay, gold: state.gold, water: state.water,
@@ -926,7 +846,6 @@ export function createWorld(seed) {
       ordersDone: state.ordersDone, pestFree: state.pestFree, report: state.report,
     });
   }
-
   function load(data) {
     const s = JSON.parse(data);
     state.seed = s.seed;
@@ -959,13 +878,10 @@ export function createWorld(seed) {
     state.report = s.report || null;
     state.started = true;
   }
-
-  // First dawn: roll tomorrow's weather, today's demand, prices and orders.
   state.weatherTomorrow = rollWeather(random, season());
   rollDemand();
   state.market.prices = rollPrices(random, season(), state.market.soldThisSeason, null);
   state.market.orders = genOrders(random, season());
-
   return {
     state, season, dayOfSeason, year, waterCap, herbariumCount, hasHeater,
     log, popup, endDay, step, applyTool, plant, water, harvest, clearPest,
