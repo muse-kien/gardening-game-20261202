@@ -1,4 +1,4 @@
-// Briarglass Terraces — the entry program (Node 22, standard library only).
+// Briarglass Terraces v2 — the entry program (Node 22, standard library only).
 // The game is this directory's game/ folder: plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library and
 // no network request). This program hands it in: it copies game/ and
@@ -9,12 +9,15 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
-// Briarglass Terraces is a complete gardening game: 16 terraced beds, 18
-// heirloom and hybrid species across four seasons, soil moisture and
-// fertility, watering and fertilizer economy, pests and cross-pollination,
-// eight visible brass upgrades, a harvest market and a Royal Herbarium
-// collection log. All simulation rolls come from a seeded PRNG, so the same
-// seed replays the same garden.
+// Briarglass Terraces v2 is a complete gardening game: 24 terraced beds on
+// three limestone tiers, 24 heirloom and Conservatory Rare species across
+// four seasons, deterministic weather (Rain / Drought / Frost) with a 2-day
+// forecast, the seasonal Pest-Invasion event with Ladybug / Neem / Salvia
+// counterplay, a Market Stall economy (Scarce / Steady / Glut prices,
+// anti-monoculture feedback, Seasonal Buyer Orders), Glass Cloches and Shade
+// Nets, eight visible brass upgrades, and the 0-100 Garden-Show Ribbon
+// judged at the close of every season. All simulation rolls come from a
+// seeded PRNG, so the same seed replays the same garden.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,7 +49,7 @@ const caps: DossierCaps = {
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log('dossier.json written for Briarglass Terraces.');
+  console.log('dossier.json written for Briarglass Terraces v2.');
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`main.ts: no dossier.json written: ${err.message}`);
@@ -57,17 +60,22 @@ try {
 //
 // What the grader sees in /output:
 //   game/index.html          the page; loads ./src/main.js as a module
-//   game/src/config.js       tuning numbers, palette, layout
-//   game/src/random.js       seeded PRNG (mulberry32)
-//   game/src/crops.js        the 18 species, fertilizers, upgrades, ranks
+//   game/src/config.js       tuning numbers, palette, layout, ribbon tiers
+//   game/src/random.js       seeded PRNG (mulberry32) + string seeds
+//   game/src/crops.js        the 24 species, fertilizers, upgrades, ranks
+//   game/src/weather.js      deterministic weather machine + forecast
+//   game/src/market.js       price board, demand, Seasonal Buyer Orders
+//   game/src/ribbon.js       the 0-100 Garden-Show Ribbon scorer
+//   game/src/invasion.js     seasonal swarm scheduler + counterplay
 //   game/src/world.js        rules and state — growth, soil, pests, economy
 //   game/src/render.js       canvas painting + hit-region geometry
-//   game/src/input.js        mouse/keyboard, showcase garden loader
-//   game/src/shots.js        the ?shot= cover/herbarium/winter scenes
+//   game/src/input.js        mouse/keyboard, demo gardens, ?demo= hooks
+//   game/src/shots.js        the ?shot= cover/market/frost/report scenes
 //   game/src/main.js         boot, loop, save, ?seed= / ?mode=showcase
-//   screenshots/1-cover.jpg  Mid-Summer showcase, 16 beds in full bloom
-//   screenshots/2-herbarium.jpg  Autumn terrace with the Herbarium open
-//   screenshots/3-winter.jpg Winter Frostglass with the heater glowing
+//   screenshots/1-cover.jpg  Summer showcase, 22 of 24 beds in bloom
+//   screenshots/2-market.jpg Market Stall with Scarce prices + orders
+//   screenshots/3-frost.jpg  Winter Frostglass, hellebores under cloches
+//   screenshots/4-report.jpg Season Report, Royal Blue ribbon, 88/100
 //
 // Determinism: the simulation never reads the wall clock and never rolls
 // unseeded randomness; ?seed=N replays the same garden, and the screenshot

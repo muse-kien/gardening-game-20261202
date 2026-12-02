@@ -1,15 +1,17 @@
 // Boot and the one loop: input is read by pointer and keyboard events, the
 // world advances in real seconds (one game-day is 30s at 1x), and the renderer
 // paints what is there. The game moves between two screens: title and play.
-// ?seed=N fixes the daily rolls. ?shot=cover|herbarium|winter|start (with
-// &seed=N) stages that scene instead of running the loop, paints it twice and
-// sets window.__shotReady for a screenshot. ?mode=showcase opens the demo
-// garden straight away.
-import { BEST_KEY, SAVE_KEY } from './config.js';
+// ?seed=N fixes the daily rolls. ?shot=cover|herbarium|winter|market|report|
+// start (with &seed=N) stages that scene instead of running the loop, paints
+// it twice and sets window.__shotReady for a screenshot.
+// ?mode=showcase opens the demo garden straight away. ?demo=showcase|frost|
+// market|report loads a deterministic demo state and plays it live.
+import { BEST_KEY, RIBBON_KEY, SAVE_KEY } from './config.js';
 import { createWorld } from './world.js';
 import { createRenderer, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { createInput, loadShowcase } from './input.js';
+import { createInput, loadFrost, loadMarket, loadReport, loadShowcase } from './input.js';
 import { stageShot } from './shots.js';
+import { seedFromString } from './random.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped. */
 const MAX_FRAME = 0.25;
@@ -17,6 +19,7 @@ const MAX_FRAME = 0.25;
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 const mode = params.get('mode');
+const demo = params.get('demo');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : 20261202;
 
@@ -24,6 +27,9 @@ const canvas = document.getElementById('game');
 const status = document.getElementById('status');
 const world = createWorld(seed);
 const renderer = createRenderer(canvas);
+// Exposed for automated play-testing (screenshots, CDP clicks); the game
+// itself never reads it.
+window.__briarglass = world;
 
 function readSave() {
   try {
@@ -57,8 +63,25 @@ function saveBest(value) {
   }
 }
 
+function readBestRibbon() {
+  try {
+    return Number.parseInt(window.localStorage.getItem(RIBBON_KEY) ?? '0', 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestRibbon(value) {
+  try {
+    window.localStorage.setItem(RIBBON_KEY, String(value));
+  } catch {
+    // Ignore.
+  }
+}
+
 world.state.hasSave = readSave() !== null;
 world.state.bestGold = readBest();
+world.state.bestRibbon = readBestRibbon();
 
 let screen = SCREEN_TITLE;
 
@@ -74,6 +97,18 @@ const hooks = {
     loadShowcase(world);
     screen = SCREEN_PLAY;
     status.textContent = 'Showcase Demo Garden. Every system is live.';
+  },
+  challenge() {
+    // A fresh page load with the fixed challenge seed replays the same garden.
+    window.location.search = `?seed=${seedFromString('BT-2026-SPR')}`;
+  },
+  demo(name) {
+    if (name === 'frost') loadFrost(world);
+    else if (name === 'market') loadMarket(world);
+    else if (name === 'report') loadReport(world);
+    else loadShowcase(world);
+    screen = SCREEN_PLAY;
+    status.textContent = `Demo: ${name}. Every system is live.`;
   },
   continueGame() {
     const data = readSave();
@@ -104,6 +139,7 @@ function runGame() {
   let t = 0;
   let saveTimer = 0;
   let best = world.state.bestGold;
+  let bestRibbon = world.state.bestRibbon;
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -126,6 +162,12 @@ function runGame() {
         world.state.bestGold = best;
         saveBest(best);
       }
+      const ribbon = world.ribbonNow();
+      if (ribbon.total > bestRibbon) {
+        bestRibbon = ribbon.total;
+        world.state.bestRibbon = bestRibbon;
+        saveBestRibbon(bestRibbon);
+      }
     }
     renderer.draw(world, screen, t);
   }
@@ -140,6 +182,7 @@ function runGame() {
 
   status.textContent = 'Briarglass Terraces. Press Enter or click Begin Restoration to start.';
   if (mode === 'showcase') hooks.showcase();
+  else if (demo) hooks.demo(demo);
   requestAnimationFrame(frame);
 }
 
